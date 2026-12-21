@@ -9,7 +9,7 @@ const LEAGUE_NAMES = {
   "esp.super_cup": "Supercopa de España"
 };
 const cache = new Map();
-const TTL = { scores: 25_000, schedule: 90_000, standings: 15 * 60_000, squad: 10 * 60_000, news: 5 * 60_000, match: 25_000, player: 10 * 60_000 };
+const TTL = { scores: 90_000, schedule: 90_000, standings: 15 * 60_000, squad: 10 * 60_000, news: 5 * 60_000, match: 25_000, player: 10 * 60_000 };
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -147,7 +147,7 @@ async function scheduleData() {
 }
 async function scoreboardRows() {
   const from = new Date(Date.now() - 14 * 86400_000).toISOString().slice(0,10).replaceAll("-", "");
-  const to = new Date(Date.now() + 35 * 86400_000).toISOString().slice(0,10).replaceAll("-", "");
+  const to = new Date(Date.now() + 60 * 86400_000).toISOString().slice(0,10).replaceAll("-", "");
   const results = await Promise.allSettled([...ALLOWED_LEAGUES].map(async slug => {
     const data = await fetchJSON(`${ESPN}/${slug}/scoreboard?dates=${from}-${to}&limit=300`, TTL.scores);
     return eventsFrom(data).map(event => normalizeEvent(event, slug)).filter(Boolean);
@@ -182,17 +182,27 @@ async function scoreData() {
   const now = Date.now();
   const inWindow = rows => rows.filter(m => {
     const delta = now - new Date(m.date).getTime();
-    return Number.isFinite(delta) && delta >= -35*24*60*60*1000 && delta <= 14*24*60*60*1000;
+    return Number.isFinite(delta) && delta >= -35*24*60*60*1000 && delta <= 60*24*60*60*1000;
   });
   let rows = inWindow(schedules);
+  const hasUpcoming = rows.some(m => m.state === "pre" && new Date(m.date).getTime() >= now);
+  const hasLive = rows.some(m => m.state === "in");
   const completedMissingScore = rows.some(m => m.state === "post" && (m.homeScore === null || m.awayScore === null));
-  // Scoreboards are the documented source for final/live scores; merge them when
-  // the team schedule lacks scores or fixtures, rather than trusting blank fields.
-  if (!rows.length || completedMissingScore) {
+  const nearKickoff = rows.some(m => {
+    const untilKickoff = new Date(m.date).getTime() - now;
+    return Number.isFinite(untilKickoff) && untilKickoff >= -6*60*60*1000 && untilKickoff <= 18*60*60*1000;
+  });
+
+  // The all-team schedule can contain only completed fixtures for a while.
+  // In that case the old logic never queried scoreboards, so the dashboard said
+  // "No upcoming fixture found" even when a competition scoreboard had one.
+  // Scoreboards are also checked around kick-off/live windows for fresher scores.
+  if (!rows.length || !hasUpcoming || hasLive || nearKickoff || completedMissingScore) {
     const boards = await scoreboardRows().catch(() => []);
     rows = dedupeMatches([...rows, ...boards]);
     rows = inWindow(rows);
   }
+
   rows = await fillMissingScores(rows);
   return rows.sort((a,b) => new Date(a.date)-new Date(b.date));
 }

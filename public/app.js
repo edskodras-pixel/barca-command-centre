@@ -15,7 +15,7 @@
     theme: readStore('barca_theme', 'blaugrana'), xp: readStore('barca_xp', {xp:0, trivia:0, badges:[], lastTrivia:''}),
     watchlist: readStore('barca_watchlist', []), scouting: readStore('barca_scouting', []),
     matchdayNotes: readStore('barca_matchday_notes', ''), checklist: readStore('barca_checklist', [false,false,false,false]),
-    news: [], lastScores: new Map(), lastUpdated: null, refreshBusy: false, notifEnabled: false, squadLoaded: false, standingsLoaded: new Set()
+    news: [], lastScores: new Map(), lastUpdated: null, refreshBusy: false, notifEnabled: false, squadLoaded: false, squadLoading: false, newsLoaded: false, newsLoading: false, standingsLoaded: new Set()
   };
 
   const PAGE_META = {
@@ -92,7 +92,8 @@
     if (page === 'fan') updateFanStats();
     if (page === 'season') renderSeason();
     if (page === 'competitions' && !state.standingsLoaded.has($('competition-select').value)) loadStandings();
-    if (page === 'squad' && !state.squadLoaded) loadSquad(false);
+    if (['squad','battle','tactics'].includes(page) && !state.squadLoaded && !state.squadLoading) loadSquad(false);
+    if (page === 'news' && !state.newsLoaded && !state.newsLoading) loadNews(false);
     if (page === 'watchlist') renderWatchlist();
     if (page === 'scouting') renderScouting();
     if (page === 'matchday') loadMatchdayWorkspace();
@@ -151,7 +152,11 @@
     try {
       const body = await api('schedule');
       if (!Array.isArray(body.data)) throw new Error('The schedule response was not a match list.');
-      mergeMatches(body.data); setFeedStatus(body.data.length ? `ESPN connected · ${body.data.length} Barça fixtures` : 'ESPN reachable · no fixtures returned', true); renderAllMatchViews();
+      mergeMatches(body.data);
+      const liveCount = body.data.filter(m => m.state === 'in').length;
+      const upcomingCount = body.data.filter(m => m.state === 'pre' && new Date(m.date).getTime() >= Date.now()).length;
+      setFeedStatus(body.data.length ? `ESPN connected · ${body.data.length} fixtures · ${liveCount} live · ${upcomingCount} upcoming` : 'ESPN reachable · no fixtures returned', true);
+      renderAllMatchViews();
       if (showToast) toast('Fixtures updated.');
       return true;
     } catch (error) {
@@ -170,7 +175,9 @@
       detectGoals(body.data); mergeMatches(body.data); state.lastUpdated = new Date();
       $('last-updated').textContent = `Last update: ${localTime(state.lastUpdated)}`;
       const unscoredFinals = body.data.filter(m => m.state === 'post' && (!Number.isFinite(m.homeScore) || !Number.isFinite(m.awayScore))).length;
-      const status = !body.data.length ? 'ESPN reachable · no Barça fixtures returned' : unscoredFinals ? `ESPN reachable · ${unscoredFinals} result scores missing` : `ESPN connected · ${body.data.length} fixtures`;
+      const liveCount = body.data.filter(m => m.state === 'in').length;
+      const upcomingCount = body.data.filter(m => m.state === 'pre' && new Date(m.date).getTime() >= Date.now()).length;
+      const status = !body.data.length ? 'ESPN reachable · no Barça fixtures returned' : unscoredFinals ? `ESPN reachable · ${unscoredFinals} result scores missing` : `ESPN connected · ${body.data.length} fixtures · ${liveCount} live · ${upcomingCount} upcoming`;
       setFeedStatus(status, true); renderAllMatchViews();
       if (showToast) toast(body.data.length ? 'Scores refreshed.' : 'ESPN responded, but returned no Barça matches for this date range.');
     } catch (error) {
@@ -261,11 +268,14 @@
     populatePlayerSelects(); $('stat-squad').textContent = state.squad.length ? String(state.squad.length) : '—';
   }
   async function loadSquad(showToast = false) {
+    if (state.squadLoading) return;
+    state.squadLoading = true;
     $('squad-grid').innerHTML = '<div class="empty-state">Loading first-team roster…</div>';
     try {
       const body = await api('squad'); state.squad = (body.data || []).map(p=>({...p,id:String(p.id),name:p.name || p.displayName || 'Player',position:p.position || 'Player'})); state.squadLoaded = true;
       renderSquad(); renderTactics(); if (showToast) toast(`Loaded ${state.squad.length} squad entries.`);
     } catch (error) { $('squad-grid').innerHTML = `<div class="empty-state">${safe(error.message)}</div>`; }
+    finally { state.squadLoading = false; }
   }
   async function getPlayerProfile(id) {
     if (state.profileCache.has(id)) return state.profileCache.get(id);
@@ -394,12 +404,15 @@
   }
 
   async function loadNews(showToast = false) {
+    if (state.newsLoading) return;
+    state.newsLoading = true;
     $('news-grid').innerHTML='<div class="empty-state">Loading latest Barça stories…</div>';
     try {
-      const body=await api('news');state.news=body.data||[];
+      const body=await api('news');state.news=body.data||[];state.newsLoaded=true;
       $('news-grid').innerHTML=state.news.length?state.news.map(a=>`<article class="news-card"><div class="news-source">${safe(a.source || 'ESPN')} · ${safe(a.date?localDate(a.date,{day:'2-digit',month:'short'}):'Latest')}</div><h3>${safe(a.title)}</h3><p>${safe(a.summary || 'Open the story for the full report.')}</p><a href="${safe(a.url)}" target="_blank" rel="noopener noreferrer">Read story ↗</a></article>`).join(''):'<div class="empty-state">No stories were returned. Try loading again later.</div>';
       if(showToast)toast(`${state.news.length} stories loaded.`);
     } catch(error) {$('news-grid').innerHTML=`<div class="empty-state">${safe(error.message)}</div>`;}
+    finally { state.newsLoading = false; }
   }
   function renderSeason() {
     const played=state.matches.filter(m=>m.state==='post'&&Number.isFinite(m.homeScore)&&Number.isFinite(m.awayScore));
@@ -477,7 +490,7 @@
     window.addEventListener('appinstalled',()=>{$('install-button').classList.add('hidden');toast('Barça Command Centre installed.');});
     if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(()=>{});updateFanStats();loadMatchdayWorkspace();renderWatchlist();renderScouting();renderTactics();penaltyShootout();
     $('auto-toggle').textContent=state.auto?'AUTO: ON':'AUTO: OFF';$('auto-toggle').setAttribute('aria-pressed',String(state.auto));
-    await loadSchedule(false);
+    await Promise.all([loadSchedule(false), loadSquad(false)]);
     if(!state.matches.length) await refreshScores(false);
     else {renderAllMatchViews(); refreshScores(false);}
     const next=state.matches.filter(m=>m.state==='pre').sort((a,b)=>new Date(a.date)-new Date(b.date))[0];
