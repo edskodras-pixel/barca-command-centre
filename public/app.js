@@ -155,7 +155,7 @@
       mergeMatches(body.data);
       const liveCount = body.data.filter(m => m.state === 'in').length;
       const upcomingCount = body.data.filter(m => m.state === 'pre' && new Date(m.date).getTime() >= Date.now()).length;
-      setFeedStatus(body.data.length ? `ESPN connected · ${body.data.length} fixtures · ${liveCount} live · ${upcomingCount} upcoming` : 'ESPN reachable · no fixtures returned', true);
+      setFeedStatus(body.data.length ? `ESPN connected · ${body.data.length} fixtures · ${liveCount} live · ${upcomingCount} upcoming` : 'ESPN reachable · no fixtures returned', body.data.length > 0);
       renderAllMatchViews();
       if (showToast) toast('Fixtures updated.');
       return true;
@@ -178,7 +178,7 @@
       const liveCount = body.data.filter(m => m.state === 'in').length;
       const upcomingCount = body.data.filter(m => m.state === 'pre' && new Date(m.date).getTime() >= Date.now()).length;
       const status = !body.data.length ? 'ESPN reachable · no Barça fixtures returned' : unscoredFinals ? `ESPN reachable · ${unscoredFinals} result scores missing` : `ESPN connected · ${body.data.length} fixtures · ${liveCount} live · ${upcomingCount} upcoming`;
-      setFeedStatus(status, true); renderAllMatchViews();
+      setFeedStatus(status, body.data.length > 0); renderAllMatchViews();
       if (showToast) toast(body.data.length ? 'Scores refreshed.' : 'ESPN responded, but returned no Barça matches for this date range.');
     } catch (error) {
       setFeedStatus('Live feed unavailable', false);
