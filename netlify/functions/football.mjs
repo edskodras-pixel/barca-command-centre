@@ -138,12 +138,28 @@ function dedupeMatches(rows) {
   return [...new Set(byKey.values())].sort((a,b) => new Date(a.date)-new Date(b.date));
 }
 async function scheduleData() {
-  // ESPN documents this team schedule endpoint as the cross-competition source.
-  const url = `${ESPN}/all/teams/${TEAM_ID}/schedule`;
-  const data = await fetchJSON(url, TTL.schedule);
-  const rows = eventsFrom(data).map(e => normalizeEvent(e)).filter(Boolean);
-  if (!rows.length) throw new Error("ESPN returned no Barça schedule rows");
-  return dedupeMatches(rows);
+  // ESPN separates completed results from future fixtures on the all-team schedule.
+  // Fetch both feeds and merge them so the dashboard can show both.
+  const base = `${ESPN}/all/teams/${TEAM_ID}/schedule`;
+  const urls = [base, `${base}?fixture=true`];
+  const responses = await Promise.allSettled(urls.map(url => fetchJSON(url, TTL.schedule)));
+  const rows = [];
+  const failures = [];
+
+  for (const result of responses) {
+    if (result.status === "rejected") {
+      failures.push(String(result.reason?.message || result.reason || "request failed"));
+      continue;
+    }
+    rows.push(...eventsFrom(result.value).map(event => normalizeEvent(event)).filter(Boolean));
+  }
+
+  const merged = dedupeMatches(rows);
+  if (!merged.length) {
+    const detail = failures.length ? failures.join("; ") : "ESPN returned empty results and fixture lists";
+    throw new Error(`ESPN returned no Barça schedule rows: ${detail}`);
+  }
+  return merged;
 }
 async function scoreboardRows() {
   const from = new Date(Date.now() - 14 * 86400_000).toISOString().slice(0,10).replaceAll("-", "");
@@ -235,10 +251,12 @@ function normalizeRoster(data) {
   const ids = new Set();
   for (const obj of walk(data)) {
     const id = obj.id;
-    const name = obj.fullName || obj.displayName || obj.name;
+    const name = obj.fullName || obj.displayName || obj.name || [obj.firstName, obj.lastName].filter(Boolean).join(" ");
     const position = typeof obj.position === "string" ? obj.position : obj.position?.displayName || obj.position?.name || obj.position?.abbreviation || "Player";
     if (!id || !name || typeof name !== "string") continue;
-    if (!obj.headshot && !obj.jersey && !obj.jerseyNumber && !obj.position) continue;
+    // Keep athlete records even when ESPN omits a headshot or shirt number.
+    const hasPlayerFields = obj.headshot || obj.jersey || obj.jerseyNumber || obj.position || obj.firstName || obj.lastName || obj.citizenship || obj.birthPlace;
+    if (!hasPlayerFields) continue;
     if (ids.has(String(id))) continue;
     ids.add(String(id));
     players.push({ id: String(id), name, position, jersey: obj.jersey || obj.jerseyNumber || "", age: obj.age || null, height: obj.height || null, headshot: obj.headshot?.href || obj.headshot || "", nationality: obj.citizenship || obj.birthPlace?.country || "" });
@@ -246,8 +264,23 @@ function normalizeRoster(data) {
   return players.sort((a,b) => a.name.localeCompare(b.name));
 }
 async function squadData() {
-  const data = await fetchJSON(`${ESPN}/esp.1/teams/${TEAM_ID}/roster?limit=300`, TTL.squad);
-  return normalizeRoster(data);
+  // Prefer the dedicated roster route, then try the team payload with roster enabled.
+  const urls = [
+    `${ESPN}/esp.1/teams/${TEAM_ID}/roster?limit=500`,
+    `${ESPN}/esp.1/teams/${TEAM_ID}?enable=roster`
+  ];
+  const failures = [];
+  for (const url of urls) {
+    try {
+      const data = await fetchJSON(url, TTL.squad);
+      const players = normalizeRoster(data);
+      if (players.length) return players;
+      failures.push("a roster response contained no recognizable player entries");
+    } catch (error) {
+      failures.push(String(error?.message || error));
+    }
+  }
+  throw new Error(`ESPN public roster feed returned no player entries. ${failures.join("; ")}`);
 }
 async function playerData(playerId) {
   if (!/^\d+$/.test(playerId)) throw new Error("Invalid player id");
