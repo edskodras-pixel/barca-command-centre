@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  const API = '/api?';
+  const API = (window.BARCA_API_BASE || '/api?');
   const TZ = 'Europe/Athens';
   const $ = (id) => document.getElementById(id);
   const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
