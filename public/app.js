@@ -306,15 +306,32 @@
   }
 
   const FORMATIONS = {
-    '4-3-3':{rows:[1,4,3,3],title:'Balanced width and pressing',text:'Four defenders protect the back line, three midfielders connect possession, and three forwards stretch the pitch.'},
-    '4-2-3-1':{rows:[1,4,2,3,1],title:'Double pivot and creative line',text:'Two holding midfielders give protection while three attacking midfielders support a central striker.'},
-    '3-4-3':{rows:[1,3,4,3],title:'Wide overloads and front three',text:'Three centre-backs cover the centre, wing-backs add width, and three attackers press the opposition build-up.'}
+    '4-3-3':{lines:[['F',3],['M',3],['D',4],['G',1]],title:'Balanced width and pressing',text:'Three forwards lead the press, three midfielders connect possession, and four defenders protect the goalkeeper.'},
+    '4-2-3-1':{lines:[['F',1],['M',3],['M',2],['D',4],['G',1]],title:'Double pivot and creative line',text:'One forward leads the attack, three attacking midfielders support, and two deeper midfielders protect the defence.'},
+    '3-4-3':{lines:[['F',3],['M',4],['D',3],['G',1]],title:'Wide overloads and front three',text:'Three forwards lead the attack, four midfielders add width, and three defenders protect the goalkeeper.'}
   };
+  function positionGroup(position) {
+    const value = String(position || '').toLowerCase();
+    if (/goalkeeper|\bkeeper\b|\bgk\b/.test(value)) return 'G';
+    if (/defend|\bback\b|\bcb\b|\bfb\b/.test(value)) return 'D';
+    if (/midfield|\bmid\b/.test(value)) return 'M';
+    if (/forward|striker|winger|attacker|\bst\b|\blw\b|\brw\b/.test(value)) return 'F';
+    return '';
+  }
   function renderTactics() {
     const formation = $('formation-select').value || '4-3-3'; const config = FORMATIONS[formation] || FORMATIONS['4-3-3'];
-    const players = state.squad.slice(0,11); let index = 0;
-    $('pitch-players').innerHTML = config.rows.map((count,row)=>`<div class="pitch-row">${Array.from({length:count},()=>{const p=players[index++];const label=p ? p.name.split(' ').slice(-1)[0] : `P${index}`;return `<div class="pitch-player"><i>${p?.jersey ? safe(p.jersey) : index}</i><span>${safe(label)}</span></div>`;}).join('')}</div>`).join('');
-    $('formation-notes').innerHTML = `<h3>${safe(formation)} · ${safe(config.title)}</h3><p>${safe(config.text)}</p><p class="muted tiny">${players.length ? `Showing ${Math.min(players.length,11)} players from the loaded roster in illustrative positions.` : 'Load the squad to add available player names.'}</p>`;
+    const available = {G:[],D:[],M:[],F:[]};
+    state.squad.forEach(p=>{const group=positionGroup(p.position);if(group) available[group].push(p);});
+    Object.values(available).forEach(group=>group.sort((a,b)=>(Number(a.jersey)||999)-(Number(b.jersey)||999)));
+    const used = new Set();
+    const rows = config.lines.map(([group,count])=>{
+      const players = available[group].filter(p=>!used.has(p.id)).slice(0,count);
+      players.forEach(p=>used.add(p.id));
+      return {group,count,players};
+    });
+    $('pitch-players').innerHTML = rows.map(({group,count,players})=>`<div class="pitch-row">${Array.from({length:count},(_,i)=>{const p=players[i];const label=p ? p.name.split(' ').slice(-1)[0] : '—';return `<div class="pitch-player"><i>${p?.jersey ? safe(p.jersey) : '·'}</i><span>${safe(label)}</span></div>`;}).join('')}</div>`).join('');
+    const placed = [...used].length;
+    $('formation-notes').innerHTML = `<h3>${safe(formation)} · ${safe(config.title)}</h3><p>${safe(config.text)}</p><p class="muted tiny">${placed ? `Showing ${placed} players placed by their listed roster positions. This is a sample formation, not a confirmed starting XI.` : 'Load the squad to place players by their listed positions.'}</p>`;
   }
 
   const TRIVIA = [
