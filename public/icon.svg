@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a50044"/><stop offset="1" stop-color="#064b91"/></linearGradient></defs>
+  <path d="M18 10h92v76l-46 32L18 86z" fill="url(#g)" stroke="#f3c65e" stroke-width="5"/>
+  <path d="M18 48h92" stroke="#f3c65e" stroke-width="4"/>
+  <text x="64" y="39" fill="#fff" font-family="Arial,sans-serif" font-size="25" font-weight="900" text-anchor="middle">FCB</text>
+  <path d="M34 59v25m15-25v34m15-34v40m15-40v34m15-34v25" stroke="#f3c65e" stroke-width="8"/>
+</svg>

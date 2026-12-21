@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10162a">
+  <meta name="description" content="A fan-made FC Barcelona command centre for scores, squad, tactics, news and Culer Club features.">
+  <title>Barça Command Centre</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23a50044'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial' font-weight='700' font-size='27' fill='white'%3EFCB%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-lockup">
+        <div class="crest">FCB</div>
+        <div><div class="brand-name">BARÇA</div><div class="brand-sub">COMMAND CENTRE</div></div>
+      </div>
+      <div class="season-chip"><span class="pulse-dot"></span> 2026/27 FAN HQ</div>
+      <nav class="main-nav" aria-label="Main navigation">
+        <div class="nav-label">COMMAND</div>
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">◈</span>Command Deck</button>
+        <button class="nav-item" data-page="matches"><span class="nav-icon">◷</span>Live & Fixtures</button>
+        <button class="nav-item" data-page="matchcentre"><span class="nav-icon">▤</span>Match Centre</button>
+        <div class="nav-label">TEAM LAB</div>
+        <button class="nav-item" data-page="competitions"><span class="nav-icon">♜</span>Competitions</button>
+        <button class="nav-item" data-page="squad"><span class="nav-icon">♟</span>Squad & Players</button>
+        <button class="nav-item" data-page="battle"><span class="nav-icon">⚔</span>Player Battle</button>
+        <button class="nav-item" data-page="tactics"><span class="nav-icon">⌗</span>Tactical Intelligence</button>
+        <div class="nav-label">CULER CLUB</div>
+        <button class="nav-item" data-page="fan"><span class="nav-icon">✦</span>Fan Zone</button>
+        <button class="nav-item" data-page="matchday"><span class="nav-icon">▦</span>Matchday Planner</button>
+        <button class="nav-item" data-page="watchlist"><span class="nav-icon">☆</span>My Watchlist</button>
+        <button class="nav-item" data-page="scouting"><span class="nav-icon">⌕</span>Scouting Desk</button>
+        <div class="nav-label">CLUB HQ</div>
+        <button class="nav-item" data-page="news"><span class="nav-icon">▧</span>News & Transfers</button>
+        <button class="nav-item" data-page="season"><span class="nav-icon">▥</span>Season Lab</button>
+        <button class="nav-item" data-page="trophies"><span class="nav-icon">♛</span>Trophy Room</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="connection-line"><span class="live-dot"></span><span id="connection-label">Checking data feed…</span></div>
+        <div class="sidebar-note">Independent fan project<br>Not affiliated with FC Barcelona</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu" id="mobile-menu" aria-label="Open menu">☰</button>
+          <div><div class="eyebrow" id="page-eyebrow">BLAUGRANA OPERATIONS</div><h1 id="page-title">Command Deck</h1></div>
+        </div>
+        <div class="top-actions">
+          <div class="feed-status"><span class="pulse-dot"></span><span id="feed-status-text">FREE DATA FEED</span></div>
+          <select id="theme-select" class="theme-select" aria-label="Theme">
+            <option value="blaugrana">Blaugrana</option><option value="midnight">Midnight</option><option value="light">Light</option>
+          </select>
+          <button class="secondary-button" id="auto-toggle" aria-pressed="true">AUTO: ON</button>
+          <button class="secondary-button install-button hidden" id="install-button">Install app</button>
+          <button class="primary-button" id="refresh-button">↻ Refresh</button>
+        </div>
+      </header>
+
+      <section class="page active" id="page-dashboard">
+        <div class="hero-panel">
+          <div class="hero-copy"><div class="hero-kicker">J.A.R.V.I.S. // FAN OPERATIONS</div><h2>Welcome to the<br><span>Blaugrana Command Deck.</span></h2><p>Scores, squad intelligence and matchday tools in one place.</p><div class="hero-actions"><button class="primary-button" data-goto="matches">Open match centre <span>→</span></button><button class="ghost-button" data-goto="tactics">Tactical lab</button></div></div>
+          <div class="hero-emblem" aria-hidden="true"><div class="emblem-ring"><div class="emblem-fcb">FCB</div><div class="emblem-bars"><i></i><i></i><i></i><i></i><i></i></div><div class="emblem-ball">◉</div></div></div>
+          <div class="hero-grid"></div>
+        </div>
+        <div class="stat-grid four">
+          <article class="stat-card"><div class="stat-label">LIVE MATCHES</div><div class="stat-number" id="stat-live">—</div><div class="stat-foot">Across Barça competitions</div></article>
+          <article class="stat-card"><div class="stat-label">NEXT FIXTURE</div><div class="stat-number compact" id="stat-next">—</div><div class="stat-foot" id="stat-next-meta">Waiting for schedule</div></article>
+          <article class="stat-card"><div class="stat-label">SQUAD PLAYERS</div><div class="stat-number" id="stat-squad">—</div><div class="stat-foot">Loaded from public roster feed</div></article>
+          <article class="stat-card"><div class="stat-label">CULER LEVEL</div><div class="stat-number" id="stat-level">1</div><div class="stat-foot" id="stat-xp">0 XP earned</div></article>
+        </div>
+        <div class="content-grid two-col">
+          <section class="panel"><div class="panel-heading"><div><div class="eyebrow">MATCHDAY</div><h3>Latest result & next up</h3></div><button class="text-button" data-goto="matches">All fixtures →</button></div><div id="dashboard-feature-match" class="feature-match empty-state">Loading Barça fixtures…</div></section>
+          <section class="panel"><div class="panel-heading"><div><div class="eyebrow">RECENT FORM</div><h3>Latest results</h3></div><span class="small-pill">ESPN public feed</span></div><div id="dashboard-results" class="result-list"><div class="empty-state">Fetching recent results…</div></div></section>
+        </div>
+        <div class="content-grid two-col">
+          <section class="panel"><div class="panel-heading"><div><div class="eyebrow">CLUB INTELLIGENCE</div><h3>Quick launch</h3></div></div><div class="quick-grid"><button class="quick-card" data-goto="battle"><span>⚔</span><strong>Player Battle</strong><small>Compare two players</small></button><button class="quick-card" data-goto="tactics"><span>⌗</span><strong>Tactics Board</strong><small>Explore formations</small></button><button class="quick-card" data-goto="fan"><span>✦</span><strong>Culer Club</strong><small>XP, trivia and challenges</small></button><button class="quick-card" data-goto="news"><span>▧</span><strong>Newsroom</strong><small>Latest Barça stories</small></button></div></section>
+          <section class="panel"><div class="panel-heading"><div><div class="eyebrow">SYSTEM HEALTH</div><h3>Data connections</h3></div><span class="status-pill good" id="api-health">FREE MODE</span></div><div class="source-list"><div><span class="source-indicator"></span><b>ESPN public feeds</b><span class="source-state" id="source-espn">Checking</span></div><div><span class="source-indicator dim"></span><b>Local fan workspace</b><span class="source-state">On this browser</span></div><div><span class="source-indicator dim"></span><b>Paid API keys</b><span class="source-state">Not used on website</span></div></div><p class="muted tiny">This website build does not expose API.SH or Piloterr keys. Live data depends on the public feed being available.</p></section>
+        </div>
+      </section>
+
+      <section class="page" id="page-matches"><div class="section-toolbar"><div><div class="eyebrow">ALL COMPETITIONS</div><h2>Live scores & fixtures</h2></div><div class="toolbar-controls"><button class="secondary-button" id="notify-button">Enable goal alerts</button><select id="match-filter"><option value="all">All matches</option><option value="live">Live only</option><option value="upcoming">Upcoming</option><option value="results">Results</option></select><button class="secondary-button" id="matches-refresh">↻ Update</button></div></div><div id="live-banner" class="live-banner hidden">● LIVE NOW <span id="live-banner-text"></span></div><div id="matches-list" class="match-list"><div class="empty-state">Loading fixtures…</div></div></section>
+
+      <section class="page" id="page-matchcentre"><div class="section-toolbar"><div><div class="eyebrow">DEEP DIVE</div><h2>Match Centre</h2></div><select id="match-picker" class="wide-select"><option value="">Choose a Barça match</option></select></div><div id="match-detail" class="panel match-detail"><div class="empty-state">Choose a match to view its timeline and details.</div></div></section>
+
+      <section class="page" id="page-competitions"><div class="section-toolbar"><div><div class="eyebrow">2026 / 27 SEASON</div><h2>Competitions</h2></div><select id="competition-select"><option value="esp.1">LaLiga</option><option value="uefa.champions">UEFA Champions League</option><option value="esp.copa_del_rey">Copa del Rey</option><option value="esp.super_cup">Supercopa de España</option></select></div><div class="panel"><div class="panel-heading"><div><h3 id="table-title">LaLiga standings</h3><div class="muted tiny">Table data from ESPN public feed</div></div><span class="small-pill" id="table-updated">Not loaded</span></div><div id="standings-table" class="table-wrap"><div class="empty-state">Choose a competition to load its table.</div></div></div></section>
+
+      <section class="page" id="page-squad"><div class="section-toolbar"><div><div class="eyebrow">FIRST TEAM</div><h2>Squad & Players</h2></div><div class="toolbar-controls"><input id="squad-search" class="search-input" placeholder="Search players…"><button class="secondary-button" id="squad-load">Load squad</button></div></div><div id="squad-grid" class="player-grid"><div class="empty-state">Load the squad to browse available player information.</div></div></section>
+
+      <section class="page" id="page-battle"><div class="section-toolbar"><div><div class="eyebrow">PLAYER COMPARISON</div><h2>Player Battle</h2></div><span class="small-pill">Available roster data only</span></div><div class="panel battle-panel"><div class="battle-selectors"><label>PLAYER A<select id="battle-a"><option value="">Load squad first</option></select></label><div class="versus">VS</div><label>PLAYER B<select id="battle-b"><option value="">Load squad first</option></select></label></div><button class="primary-button" id="battle-compare">Compare players</button><div id="battle-result" class="battle-result empty-state">Choose two players to compare their available profile data.</div></div></section>
+
+      <section class="page" id="page-tactics"><div class="section-toolbar"><div><div class="eyebrow">TACTICAL INTELLIGENCE</div><h2>Formation Lab</h2></div><div class="toolbar-controls"><select id="formation-select"><option>4-3-3</option><option>4-2-3-1</option><option>3-4-3</option></select><button class="secondary-button" id="tactics-load">Load squad</button></div></div><div class="content-grid two-col"><div class="panel"><div class="pitch" id="tactics-pitch"><div class="pitch-line midline"></div><div class="pitch-circle"></div><div class="pitch-box top-box"></div><div class="pitch-box bottom-box"></div><div class="pitch-players" id="pitch-players"></div></div><div class="muted tiny">Schematic formation only. Positions are illustrative, not live tracking.</div></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">FORMATION NOTES</div><h3>Shape overview</h3></div></div><div id="formation-notes" class="formation-notes"><p>Choose a formation to view its structure.</p></div><div class="callout">Load the squad to place available player names on the board. No extra data request is made if the squad is already cached in this browser.</div></div></div></section>
+
+      <section class="page" id="page-fan"><div class="section-toolbar"><div><div class="eyebrow">CULER CLUB</div><h2>Fan Zone</h2></div><div class="xp-chip"><span>✦</span><b id="fan-xp">0 XP</b><small id="fan-level">New Culer</small></div></div><div class="stat-grid three"><article class="stat-card"><div class="stat-label">CURRENT LEVEL</div><div class="stat-number" id="fan-level-number">1</div><div class="stat-foot">Keep earning XP</div></article><article class="stat-card"><div class="stat-label">TRIVIA ANSWERED</div><div class="stat-number" id="fan-trivia-count">0</div><div class="stat-foot">Correct answers earn XP</div></article><article class="stat-card"><div class="stat-label">BADGES UNLOCKED</div><div class="stat-number" id="fan-badges">0</div><div class="stat-foot">Saved on this browser</div></article></div><div class="content-grid two-col"><section class="panel"><div class="panel-heading"><div><div class="eyebrow">CULER CHALLENGE</div><h3>Barça trivia</h3></div><span class="small-pill">Daily-style quiz</span></div><div id="trivia-box" class="trivia-box"><p>Test your Barça knowledge.</p><button class="primary-button" id="trivia-start">Start trivia</button></div></section><section class="panel"><div class="panel-heading"><div><div class="eyebrow">MATCH PREDICTOR</div><h3>Predict for fun</h3></div><span class="small-pill">No money or betting</span></div><div id="prediction-box"><p class="muted">Choose a result for the next fixture. Points are just for fun.</p><div class="prediction-row"><button data-prediction="home">Barça win</button><button data-prediction="draw">Draw</button><button data-prediction="away">Barça lose</button></div><div id="prediction-feedback" class="muted tiny">Your pick is saved on this browser.</div></div></section></div><section class="panel penalty-panel" id="penalty-box"></section></section>
+
+      <section class="page" id="page-matchday"><div class="section-toolbar"><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>Matchday Planner</h2></div></div><div class="content-grid two-col"><section class="panel"><h3>Matchday checklist</h3><div class="checklist" id="matchday-checklist"><label><input type="checkbox"> Check the starting XI</label><label><input type="checkbox"> Review the opposition</label><label><input type="checkbox"> Set up the match reminder</label><label><input type="checkbox"> Write a post-match note</label></div></section><section class="panel"><h3>Matchday notes</h3><textarea id="matchday-notes" class="notes-area" placeholder="Your thoughts, line-up ideas and match notes…"></textarea><button class="primary-button" id="save-matchday">Save notes</button><span class="muted tiny" id="matchday-saved"></span></section></div></section>
+
+      <section class="page" id="page-watchlist"><div class="section-toolbar"><div><div class="eyebrow">PERSONAL WORKSPACE</div><h2>My Watchlist</h2></div></div><div class="panel"><div class="inline-form"><input id="watch-name" placeholder="Player name"><input id="watch-note" placeholder="What to watch for"><button class="primary-button" id="watch-add">Add player</button></div><div id="watchlist-items" class="saved-list"></div></div></section>
+
+      <section class="page" id="page-scouting"><div class="section-toolbar"><div><div class="eyebrow">SCOUTING DESK</div><h2>Scouting Notes</h2></div></div><div class="panel"><div class="inline-form"><input id="scout-name" placeholder="Player / prospect"><input id="scout-position" placeholder="Position"><select id="scout-priority"><option>Interesting</option><option>Monitor</option><option>High priority</option></select><button class="primary-button" id="scout-add">Add report</button></div><textarea id="scout-notes" class="notes-area short" placeholder="Strengths, areas to improve, observations…"></textarea><div id="scouting-list" class="saved-list"></div></div></section>
+
+      <section class="page" id="page-news"><div class="section-toolbar"><div><div class="eyebrow">CLUB HQ</div><h2>News & Transfers</h2></div><button class="secondary-button" id="news-load">Load latest news</button></div><div id="news-grid" class="news-grid"><div class="empty-state">Load the latest Barça stories from the public ESPN news feed.</div></div></section>
+
+      <section class="page" id="page-season"><div class="section-toolbar"><div><div class="eyebrow">SEASON ANALYTICS</div><h2>Season Lab</h2></div></div><div class="stat-grid four" id="season-stats"><article class="stat-card"><div class="stat-label">PLAYED</div><div class="stat-number">—</div></article><article class="stat-card"><div class="stat-label">WINS</div><div class="stat-number">—</div></article><article class="stat-card"><div class="stat-label">GOALS FOR</div><div class="stat-number">—</div></article><article class="stat-card"><div class="stat-label">CLEAN SHEETS</div><div class="stat-number">—</div></article></div><div class="panel"><div class="panel-heading"><div><div class="eyebrow">RESULTS BREAKDOWN</div><h3>Goals for / against</h3></div></div><div id="season-bars" class="bar-chart empty-state">Load match data to build the season chart.</div></div></section>
+
+      <section class="page" id="page-trophies"><div class="section-toolbar"><div><div class="eyebrow">CLUB HERITAGE</div><h2>Trophy Room</h2></div></div><div class="trophy-grid"><article class="trophy-card"><div class="trophy-icon">♛</div><h3>LaLiga</h3><p>League title history</p></article><article class="trophy-card"><div class="trophy-icon">🏆</div><h3>UEFA Champions League</h3><p>European nights</p></article><article class="trophy-card"><div class="trophy-icon">✦</div><h3>Copa del Rey</h3><p>Domestic cup legacy</p></article><article class="trophy-card"><div class="trophy-icon">◈</div><h3>Spanish Super Cup</h3><p>Super cup honours</p></article><article class="trophy-card"><div class="trophy-icon">🌍</div><h3>Club World titles</h3><p>Global club history</p></article><article class="trophy-card"><div class="trophy-icon">★</div><h3>Legends wall</h3><p>Players who shaped the club</p></article></div><p class="muted tiny">Fan-made overview. Trophy counts and historical detail are intentionally not hard-coded; use the official club history for verified records.</p></section>
+
+      <footer class="site-footer"><span>BARÇA COMMAND CENTRE</span><span>Fan-made • Not affiliated with FC Barcelona</span><span id="last-updated">Last update: not yet loaded</span></footer>
+    </main>
+  </div>
+  <div id="player-modal" class="modal hidden" aria-hidden="true"><div class="modal-dialog" id="player-modal-content"></div></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="mini-score" class="mini-score hidden"><div class="mini-head"><b>BARÇA LIVE</b><button id="mini-close" aria-label="Close mini score">×</button></div><div id="mini-score-content">No live match</div></div>
+  <button id="mini-open" class="mini-open" title="Open mini score">▣</button>
+  <script src="app.js"></script>
+</body>
+</html>

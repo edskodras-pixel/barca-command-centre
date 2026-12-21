@@ -1,0 +1,12 @@
+{
+  "name": "barca-command-centre",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fan-made Barça Command Centre web app",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check public/app.js && node --check netlify/functions/football.mjs"
+  }
+}

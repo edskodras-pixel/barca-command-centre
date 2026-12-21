@@ -1,0 +1,11 @@
+.env
+.env.*
+barca_tracker_config.json
+barca_tracker_usage.json
+barca_fan_profile.json
+barca_tracker_workspace.json
+*.pyw
+*.py
+.DS_Store
+node_modules/
+.netlify/
