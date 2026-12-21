@@ -45,6 +45,36 @@ const pick = (obj, ...keys) => {
   return null;
 };
 const asInt = value => { const n = Number.parseInt(String(value ?? ""), 10); return Number.isFinite(n) ? n : null; };
+function scoreValue(competitor) {
+  const raw = competitor?.score;
+  const direct = asInt(raw);
+  if (direct !== null) return direct;
+  if (raw && typeof raw === "object") {
+    for (const candidate of [raw.value, raw.displayValue, raw.summary, raw.score]) {
+      const parsed = asInt(candidate);
+      if (parsed !== null) return parsed;
+    }
+  }
+  // Some ESPN soccer summary responses expose the two half scores as linescores.
+  if (Array.isArray(competitor?.linescores) && competitor.linescores.length) {
+    const values = competitor.linescores.map(line => asInt(line?.value ?? line?.displayValue));
+    if (values.every(value => value !== null)) return values.reduce((sum, value) => sum + value, 0);
+  }
+  return null;
+}
+function competitorList(event, comp) {
+  const choices = [comp?.competitors, event?.competitors].filter(value => Array.isArray(value) && value.length >= 2);
+  if (!choices.length) return [];
+  // Prefer the competitor array that actually includes score values.
+  return choices.sort((a, b) => b.filter(c => scoreValue(c) !== null).length - a.filter(c => scoreValue(c) !== null).length)[0];
+}
+function normalizeState(statusType, statusObj) {
+  const raw = String(statusType?.state || statusType?.name || "").toLowerCase();
+  if (["in", "in_progress", "status_in_progress", "status_halftime", "halftime"].includes(raw) || raw.includes("in_progress") || raw.includes("halftime")) return "in";
+  if (["post", "completed", "status_full_time", "status_final", "final"].includes(raw) || raw.includes("full_time") || statusType?.completed) return "post";
+  if (["pre", "scheduled", "status_scheduled"].includes(raw) || raw.includes("scheduled")) return "pre";
+  return statusObj?.displayClock ? "in" : "pre";
+}
 function competitionFor(event, fallback = "") {
   const comp = event?.competitions?.[0] || {};
   const text = JSON.stringify([event?.name, event?.league, event?.season, comp?.name, comp?.tournament, fallback]).toLowerCase();
@@ -56,9 +86,9 @@ function competitionFor(event, fallback = "") {
   return null;
 }
 function normalizeEvent(event, fallback = "") {
-  const comp = event?.competitions?.[0] || {};
-  const competitors = comp.competitors || event.competitors || [];
-  if (!Array.isArray(competitors) || competitors.length < 2) return null;
+  const comp = event?.competitions?.[0] || event?.header?.competitions?.[0] || {};
+  const competitors = competitorList(event, comp);
+  if (competitors.length < 2) return null;
   const home = competitors.find(x => x.homeAway === "home") || competitors[0];
   const away = competitors.find(x => x.homeAway === "away") || competitors[1];
   const homeName = home?.team?.displayName || home?.team?.name || home?.team?.shortDisplayName || "Home";
@@ -66,23 +96,23 @@ function normalizeEvent(event, fallback = "") {
   if (![homeName, awayName].some(n => /barcelona|barça|barca/i.test(n))) return null;
   const competition = competitionFor(event, fallback);
   if (!competition) return null;
-  const statusObj = comp.status || event.status || {};
+  const statusObj = comp.status || event.status || event.header?.competitions?.[0]?.status || {};
   const statusType = statusObj.type || {};
-  const state = statusType.state || (statusType.completed ? "post" : "pre");
-  const date = event.date || comp.date;
+  const state = normalizeState(statusType, statusObj);
+  const date = event.date || event.header?.date || comp.date;
   if (!date) return null;
   return {
-    id: String(event.id || comp.id || `${date}-${homeName}-${awayName}`),
+    id: String(event.id || event.header?.id || comp.id || `${date}-${homeName}-${awayName}`),
     competition: competition.name,
     league: competition.code,
     date,
-    state: ["pre", "in", "post"].includes(state) ? state : "pre",
-    status: statusType.shortDetail || statusType.detail || statusObj.displayClock || "Scheduled",
+    state,
+    status: statusType.shortDetail || statusType.detail || statusObj.displayClock || (state === "post" ? "Full time" : state === "in" ? "Live" : "Scheduled"),
     clock: statusObj.displayClock || "",
     home: homeName,
     away: awayName,
-    homeScore: asInt(home.score),
-    awayScore: asInt(away.score),
+    homeScore: scoreValue(home),
+    awayScore: scoreValue(away),
     venue: comp.venue?.fullName || comp.venue?.name || "",
     source: "ESPN public feed"
   };
@@ -92,30 +122,79 @@ function eventsFrom(data) {
   const found = walk(data).find(x => Array.isArray(x.events) && x.events.length && x.events[0]?.competitions);
   return found?.events || [];
 }
+function dedupeMatches(rows) {
+  const byKey = new Map();
+  for (const row of rows) {
+    const dateKey = `${String(row.date || "").slice(0, 10)}|${String(row.home).toLowerCase()}|${String(row.away).toLowerCase()}`;
+    const key = row.id || dateKey;
+    const previous = byKey.get(key) || byKey.get(dateKey);
+    if (!previous) { byKey.set(key, row); byKey.set(dateKey, row); continue; }
+    const better = (row.homeScore !== null && row.awayScore !== null) || row.state === "in" || (row.state === "post" && previous.state !== "post");
+    const merged = better ? { ...previous, ...row } : { ...row, ...previous };
+    if (merged.homeScore === null) merged.homeScore = previous.homeScore;
+    if (merged.awayScore === null) merged.awayScore = previous.awayScore;
+    byKey.set(key, merged); byKey.set(dateKey, merged);
+  }
+  return [...new Set(byKey.values())].sort((a,b) => new Date(a.date)-new Date(b.date));
+}
 async function scheduleData() {
-  const url = `${ESPN}/all/teams/${TEAM_ID}/schedule?limit=300`;
+  // ESPN documents this team schedule endpoint as the cross-competition source.
+  const url = `${ESPN}/all/teams/${TEAM_ID}/schedule`;
   const data = await fetchJSON(url, TTL.schedule);
   const rows = eventsFrom(data).map(e => normalizeEvent(e)).filter(Boolean);
   if (!rows.length) throw new Error("ESPN returned no Barça schedule rows");
-  const seen = new Set();
-  return rows.filter(x => { const k = x.id || `${x.date}|${x.home}|${x.away}`; if (seen.has(k)) return false; seen.add(k); return true; }).sort((a,b) => new Date(a.date)-new Date(b.date));
+  return dedupeMatches(rows);
 }
-async function scoreData() {
-  const today = new Date().toISOString().slice(0,10).replaceAll("-", "");
-  const schedules = await scheduleData().catch(() => []);
-  const now = Date.now();
-  const rows = schedules.filter(m => {
-    const delta = now - new Date(m.date).getTime();
-    return delta >= -36*60*60*1000 && delta <= 4*24*60*60*1000;
-  });
-  // When the team-wide schedule is thin, try today's competition scoreboards.
-  if (rows.length) return rows.sort((a,b) => new Date(a.date)-new Date(b.date));
+async function scoreboardRows() {
+  const from = new Date(Date.now() - 14 * 86400_000).toISOString().slice(0,10).replaceAll("-", "");
+  const to = new Date(Date.now() + 35 * 86400_000).toISOString().slice(0,10).replaceAll("-", "");
   const results = await Promise.allSettled([...ALLOWED_LEAGUES].map(async slug => {
-    const data = await fetchJSON(`${ESPN}/${slug}/scoreboard?dates=${today}&limit=200`, TTL.scores);
+    const data = await fetchJSON(`${ESPN}/${slug}/scoreboard?dates=${from}-${to}&limit=300`, TTL.scores);
     return eventsFrom(data).map(event => normalizeEvent(event, slug)).filter(Boolean);
   }));
-  const merged = results.flatMap(x => x.status === "fulfilled" ? x.value : []);
-  return merged.sort((a,b) => new Date(a.date)-new Date(b.date));
+  return results.flatMap(x => x.status === "fulfilled" ? x.value : []);
+}
+function summaryEvent(data, fallbackMatch) {
+  const header = data?.header || data;
+  const competitions = header?.competitions || data?.competitions;
+  if (!Array.isArray(competitions) || !competitions.length) return null;
+  return normalizeEvent({
+    id: header.id || fallbackMatch.id,
+    date: header.date || fallbackMatch.date,
+    name: competitions[0]?.name || fallbackMatch.competition,
+    competitions,
+    status: competitions[0]?.status || header.status
+  }, fallbackMatch.league);
+}
+async function fillMissingScores(rows) {
+  const missing = rows.filter(m => m.state === "post" && (m.homeScore === null || m.awayScore === null)).slice(-8);
+  if (!missing.length) return rows;
+  const lookups = await Promise.allSettled(missing.map(async match => {
+    const data = await fetchJSON(`${ESPN}/${match.league}/summary?event=${encodeURIComponent(match.id)}`, TTL.match);
+    return summaryEvent(data, match);
+  }));
+  const replacements = new Map();
+  for (const item of lookups) if (item.status === "fulfilled" && item.value && item.value.homeScore !== null && item.value.awayScore !== null) replacements.set(item.value.id, item.value);
+  return rows.map(match => replacements.has(match.id) ? { ...match, ...replacements.get(match.id) } : match);
+}
+async function scoreData() {
+  const schedules = await scheduleData().catch(() => []);
+  const now = Date.now();
+  const inWindow = rows => rows.filter(m => {
+    const delta = now - new Date(m.date).getTime();
+    return Number.isFinite(delta) && delta >= -35*24*60*60*1000 && delta <= 14*24*60*60*1000;
+  });
+  let rows = inWindow(schedules);
+  const completedMissingScore = rows.some(m => m.state === "post" && (m.homeScore === null || m.awayScore === null));
+  // Scoreboards are the documented source for final/live scores; merge them when
+  // the team schedule lacks scores or fixtures, rather than trusting blank fields.
+  if (!rows.length || completedMissingScore) {
+    const boards = await scoreboardRows().catch(() => []);
+    rows = dedupeMatches([...rows, ...boards]);
+    rows = inWindow(rows);
+  }
+  rows = await fillMissingScores(rows);
+  return rows.sort((a,b) => new Date(a.date)-new Date(b.date));
 }
 async function standingsData(league) {
   if (!ALLOWED_LEAGUES.has(league)) throw new Error("Unsupported competition");

@@ -15,7 +15,7 @@
     theme: readStore('barca_theme', 'blaugrana'), xp: readStore('barca_xp', {xp:0, trivia:0, badges:[], lastTrivia:''}),
     watchlist: readStore('barca_watchlist', []), scouting: readStore('barca_scouting', []),
     matchdayNotes: readStore('barca_matchday_notes', ''), checklist: readStore('barca_checklist', [false,false,false,false]),
-    news: [], lastScores: new Map(), lastUpdated: null, refreshBusy: false, notifEnabled: false
+    news: [], lastScores: new Map(), lastUpdated: null, refreshBusy: false, notifEnabled: false, squadLoaded: false, standingsLoaded: new Set()
   };
 
   const PAGE_META = {
@@ -91,6 +91,8 @@
     $('sidebar').classList.remove('open');
     if (page === 'fan') updateFanStats();
     if (page === 'season') renderSeason();
+    if (page === 'competitions' && !state.standingsLoaded.has($('competition-select').value)) loadStandings();
+    if (page === 'squad' && !state.squadLoaded) loadSquad(false);
     if (page === 'watchlist') renderWatchlist();
     if (page === 'scouting') renderScouting();
     if (page === 'matchday') loadMatchdayWorkspace();
@@ -134,7 +136,7 @@
     $('stat-level').textContent = String(Math.floor(state.xp.xp / 250) + 1);
     $('stat-xp').textContent = `${state.xp.xp} XP earned`;
     const feature = live[0] || next || latest;
-    $('dashboard-feature-match').innerHTML = feature ? `<div class="feature-meta">${live.length ? 'LIVE NOW' : next ? 'UP NEXT' : 'LATEST RESULT'} · ${safe(feature.competition)}</div><div class="feature-score">${safe(feature.home)} ${feature.state==='pre' ? 'vs' : `${feature.homeScore ?? '—'} – ${feature.awayScore ?? '—'}`} ${safe(feature.away)}</div><div class="feature-meta">${safe(statusLabel(feature))}${feature.state==='pre' ? ` · ${safe(relativeKickoff(feature.date))}` : ''}</div>` : '<div class="empty-state">No Barça fixture data is available right now.</div>';
+    $('dashboard-feature-match').innerHTML = feature ? `<div class="feature-meta">${live.length ? 'LIVE NOW' : next ? 'UP NEXT' : 'LATEST RESULT'} · ${safe(feature.competition)}</div><div class="feature-score">${safe(feature.home)} ${feature.state==='pre' ? 'vs' : `${feature.homeScore ?? '—'} – ${feature.awayScore ?? '—'}`} ${safe(feature.away)}</div><div class="feature-meta">${safe(statusLabel(feature))}${feature.state==='pre' ? ` · ${safe(relativeKickoff(feature.date))}` : ''}</div>` : '<div class="empty-state">The feed responded, but returned no Barça fixtures for this date range. Try Refresh in a moment.</div>';
     $('dashboard-results').innerHTML = completed.slice(0,5).map(m => `<div class="result-row"><div>${safe(m.home)} <span class="score">${m.homeScore ?? '—'} – ${m.awayScore ?? '—'}</span> ${safe(m.away)}<small>${safe(m.competition)} · ${safe(localDate(m.date,{day:'2-digit',month:'short'}))}</small></div></div>`).join('') || '<div class="empty-state">Recent results will appear when the schedule feed returns them.</div>';
   }
   function mergeMatches(newRows) {
@@ -149,7 +151,7 @@
     try {
       const body = await api('schedule');
       if (!Array.isArray(body.data)) throw new Error('The schedule response was not a match list.');
-      mergeMatches(body.data); setFeedStatus('ESPN public feed connected', true); renderAllMatchViews();
+      mergeMatches(body.data); setFeedStatus(body.data.length ? `ESPN connected · ${body.data.length} Barça fixtures` : 'ESPN reachable · no fixtures returned', true); renderAllMatchViews();
       if (showToast) toast('Fixtures updated.');
       return true;
     } catch (error) {
@@ -167,8 +169,10 @@
       if (!Array.isArray(body.data)) throw new Error('The score response was not a match list.');
       detectGoals(body.data); mergeMatches(body.data); state.lastUpdated = new Date();
       $('last-updated').textContent = `Last update: ${localTime(state.lastUpdated)}`;
-      setFeedStatus('ESPN public feed connected', true); renderAllMatchViews();
-      if (showToast) toast('Scores refreshed.');
+      const unscoredFinals = body.data.filter(m => m.state === 'post' && (!Number.isFinite(m.homeScore) || !Number.isFinite(m.awayScore))).length;
+      const status = !body.data.length ? 'ESPN reachable · no Barça fixtures returned' : unscoredFinals ? `ESPN reachable · ${unscoredFinals} result scores missing` : `ESPN connected · ${body.data.length} fixtures`;
+      setFeedStatus(status, true); renderAllMatchViews();
+      if (showToast) toast(body.data.length ? 'Scores refreshed.' : 'ESPN responded, but returned no Barça matches for this date range.');
     } catch (error) {
       setFeedStatus('Live feed unavailable', false);
       if (showToast) toast(error.message);
@@ -229,7 +233,7 @@
   async function loadStandings() {
     const league = $('competition-select').value;
     $('standings-table').innerHTML = '<div class="empty-state">Loading table…</div>';
-    try { const body = await api('standings',{league}); renderStandings(body.data || [],league); }
+    try { const body = await api('standings',{league}); renderStandings(body.data || [],league); state.standingsLoaded.add(league); }
     catch (error) { $('standings-table').innerHTML = `<div class="empty-state">${safe(error.message)}</div>`; }
   }
 
@@ -259,7 +263,7 @@
   async function loadSquad(showToast = false) {
     $('squad-grid').innerHTML = '<div class="empty-state">Loading first-team roster…</div>';
     try {
-      const body = await api('squad'); state.squad = (body.data || []).map(p=>({...p,id:String(p.id),name:p.name || p.displayName || 'Player',position:p.position || 'Player'}));
+      const body = await api('squad'); state.squad = (body.data || []).map(p=>({...p,id:String(p.id),name:p.name || p.displayName || 'Player',position:p.position || 'Player'})); state.squadLoaded = true;
       renderSquad(); renderTactics(); if (showToast) toast(`Loaded ${state.squad.length} squad entries.`);
     } catch (error) { $('squad-grid').innerHTML = `<div class="empty-state">${safe(error.message)}</div>`; }
   }
